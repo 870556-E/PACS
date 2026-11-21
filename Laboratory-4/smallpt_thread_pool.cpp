@@ -246,11 +246,24 @@ int main(int argc, char *argv[]){
     auto *c_ptr = c.get(); // raw pointer to Vector c
 
     // create a thread pool
-
+    thread_pool pool;
     // launch the tasks
+    for (std::size_t rows = 0; rows < h_div; ++rows) {
+        for (std::size_t cols = 0; cols < w_div; ++cols) {
+            Region region(
+                static_cast<int>(cols * w / w_div),
+                static_cast<int>((cols + 1) * w / w_div),
+                static_cast<int>(rows * h / h_div),
+                static_cast<int>((rows + 1) * h / h_div)
+            );
 
+            pool.submit([=] {render(static_cast<int>(w), static_cast<int>(h), static_cast<int>(samps), cam, cx, cy, c_ptr, region);});
+        }
+    }
 
     // wait for completion
+    pool.wait();
+
     auto stop = std::chrono::steady_clock::now();
     std::cout << "Execution time: " <<
       std::chrono::duration_cast<std::chrono::milliseconds>(stop-start).count() << " ms." << std::endl;

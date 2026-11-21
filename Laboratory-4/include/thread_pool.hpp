@@ -10,14 +10,14 @@
 
 class thread_pool
 {
-  join_threads _joiner;
-
-  using task_type = void();
+  using task_type = std::function<void()>; // The previous definition of void() caused a critical compile error.
 
   std::atomic<bool> _done; // Flag that is set when the task is complete
   std::atomic<std::size_t> _pending;
   threadsafe_queue<task_type> _queue;
   std::vector<std::thread> _threads;
+
+  join_threads _joiner;
 
   void worker_thread(){
     while(!_done.load()){ // Run until it's complete
@@ -45,9 +45,9 @@ class thread_pool
     }
   }
 
-  ~thread_pool()
-  {
+  ~thread_pool(){
     wait();
+    _done.store(true);
   }
 
   void wait(){

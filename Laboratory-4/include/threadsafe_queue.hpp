@@ -9,7 +9,7 @@ template<typename T>
 class threadsafe_queue{
   private:
     // please complete
-    mutable std::muted mutex;
+    mutable std::mutex mutex;
     std::queue<T> data_queue;
     std::condition_variable data_cond;
 
@@ -31,7 +31,7 @@ class threadsafe_queue{
         // please complete
         std::lock_guard<std::mutex> lock(mutex);
         data_queue.push(new_value);
-        data_cond.notify_one()
+        data_cond.notify_one();
     }
 
     bool try_pop(T& value){
@@ -42,12 +42,12 @@ class threadsafe_queue{
         // it writes the front of the queue in `value` and returns true
         std::lock_guard<std::mutex> lock(mutex);
         if (data_queue.empty()){
-            return False;
+            return false;
         }
         else{
             value = data_queue.front();
             data_queue.pop();
-            return True;
+            return true;
         }
     }
 
@@ -71,7 +71,7 @@ class threadsafe_queue{
 
     bool empty() const{
 	    // please complete
-        std::lock_guard<std::mutex> lock(other.mutex);
+        std::lock_guard<std::mutex> lock(mutex);
         return data_queue.empty();
     }
 };
