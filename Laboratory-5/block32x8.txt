@@ -1,0 +1,21 @@
+GPU: NVIDIA A10
+Image: 1600x1200, block: 32x8, runs: 50
+Before copy (18, 42): R=66 G=91 B=36
+After copy  (18, 42): R=66 G=91 B=36
+GPU round trip: PASSED (different bytes: 0)
+Blue line: PASSED (different bytes: 0)
+CPU Gaussian: 76.0879 ms
+CPU Sobel: 38.8236 ms
+Theoretical memory bandwidth: 600.096 GB/s
+CSV,filter,width,height,bx,by,runs,kernel_ms,h2d_ms,d2h_ms,pipeline_ms,pixels_per_second,min_GB_per_second,peak_percent,device_bytes,passed
+gaussian_global: PASSED (different bytes: 0)
+CSV,gaussian_global,1600,1200,32,8,50,0.191776007,0.588191986,2.27411199,9.687092,1.00116799e+10,60.0700794,10.0100783,11520000,1
+gaussian_shared: PASSED (different bytes: 0)
+CSV,gaussian_shared,1600,1200,32,8,50,0.224727035,0.515807986,1.28271997,8.658527,8.54369837e+09,51.2621902,8.5423316,11520000,1
+sobel_two: PASSED (different bytes: 0)
+CSV,sobel_two,1600,1200,32,8,50,0.10391552,0.521695971,0.288863987,7.633783,1.84765471e+10,110.859283,18.4735913,13440000,1
+sobel_fused: PASSED (different bytes: 0)
+CSV,sobel_fused,1600,1200,32,8,50,0.101806074,0.642304003,0.240447998,7.668912,1.88593855e+10,75.4375419,12.5709123,11520000,1
+Whole program without windows: 2115.89634 ms
+Includes image loading, allocations, CPU checks, all runs and saving.
+ALL CHECKS PASSED

@@ -35,12 +35,11 @@ int main() {
     int driverVersion = 0, runtimeVersion = 0;
 
     // TODO 1: get the version of the installed CUDA driver into driverVersion.
-    //         Wrap the call in CUDA_CHECK( ... ).
+    CUDA_CHECK(cudaDriverGetVersion(&driverVersion));
 
     // TODO 2: get the version of the CUDA runtime into runtimeVersion.
-    //         Wrap the call in CUDA_CHECK( ... ).
     // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART____VERSION.html
-
+    CUDA_CHECK(cudaRuntimeGetVersion(&runtimeVersion));
 
     printVersion("CUDA driver version:  ", driverVersion);
     printVersion("CUDA runtime version: ", runtimeVersion);
@@ -56,17 +55,19 @@ int main() {
 
     // TODO 3: get the number of CUDA devices into deviceCount and store the
     //         returned error code in err.
+
     // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__DEVICE.html#group__cudart__device_1gaf639fa9dfe6f65432869c52b5797f8ce
-    cudaError_t err = cudaSuccess;  // <- replace cudaSuccess with the call
+    cudaError_t err = cudaGetDeviceCount(&deviceCount);  // Check how many GPUs are available
 
     if (err == cudaErrorNoDevice || (err == cudaSuccess && deviceCount == 0)) {
         std::cout << "\nNo CUDA-capable GPU found.\n";
         return 0;
     }
+
     if (err != cudaSuccess) {
         // TODO 4: print a readable description of err instead of "?".
         // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__ERROR.html#group__cudart__error_1gad793fa381e73475eeea89f9afbf89f2e
-        std::cerr << "Device count query failed: " << "?" << '\n';
+        std::cerr << "Device count query failed: " << cudaGetErrorString(err) << '\n';
         return 1;
     }
 
@@ -83,9 +84,9 @@ int main() {
         //         returned error code in err.
         // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__DEVICE.html#group__cudart__device_1ga1bf9d625a931d657e08db2b4391170f0
 
-        // You can have an overview of available cudaDeviceProp fields at 
+        // You can have an overview of available cudaDeviceProp fields at
         // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/structcudaDeviceProp.html#_CPPv414cudaDeviceProp
-        err = cudaSuccess;  // <- replace cudaSuccess with the call
+        err = cudaGetDeviceProperties(&prop, i);  // Get the properties of this GPU
 
         if (err != cudaSuccess) {
             std::cerr << "Property query failed for device " << i
@@ -103,15 +104,15 @@ int main() {
         int clockKHz = 0, memClockKHz = 0;
 
         // TODO 6: read the GPU clock rate of device i into clockKHz
-        //         (attribute cudaDevAttrClockRate).
+        CUDA_CHECK(cudaDeviceGetAttribute(&clockKHz, cudaDevAttrClockRate, i));
 
         // TODO 7: read the memory clock rate of device i into memClockKHz
-        //         (attribute cudaDevAttrMemoryClockRate).
+        CUDA_CHECK(cudaDeviceGetAttribute(&memClockKHz, cudaDevAttrMemoryClockRate, i));
 
         std::cout << std::fixed << std::setprecision(1);
         std::cout << "\n=== Device " << i << ": " << prop.name << " ===\n";
-       
-        // You can have an overview of available cudaDeviceProp fields at 
+
+        // You can have an overview of available cudaDeviceProp fields at
         // https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/structcudaDeviceProp.html#_CPPv414cudaDeviceProp
         // General information
         std::cout << "General\n";
