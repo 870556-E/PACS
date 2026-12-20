@@ -5,8 +5,9 @@
 #endif
 
 #include "CImg/CImg.h"
-#include "cuda_check.h"
 #include "filters_cpu.h"
+
+#include <cuda_runtime.h>
 
 #include <chrono>
 #include <climits>
@@ -18,6 +19,18 @@
 #include <vector>
 
 using cimg_library::CImg;
+
+
+#define CUDA_CHECK(call)                                                       \
+    do {                                                                       \
+        cudaError_t err_ = (call);                                             \
+        if (err_ != cudaSuccess) {                                             \
+            throw std::runtime_error(                                          \
+                std::string("CUDA error at ") + __FILE__ + ":" +               \
+                std::to_string(__LINE__) + " (" #call "): " +                  \
+                cudaGetErrorString(err_));                                     \
+        }                                                                      \
+    } while (0)
 
 // Each colour channel takes a separate width * height part of the array
 __device__ size_t deviceIndex(int x, int y, int c, int width, int height) {
