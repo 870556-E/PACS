@@ -123,13 +123,13 @@ int n_devA = 500; // Number of images to be processed by the device A in static 
 std::atomic<int> next_image{0}; // shared work queue: the index of the next image to process
 
 // Global variables to measure the metrics
-double time_gpu;
+// double time_gpu;
+// int img_gpu = 0;
 double time_cpu;
-int img_gpu = 0;
 int img_cpu = 0;
 // In case two GPUs are used instead of GPU+CPU
-// double time_gpu[2];
-// int img_gpu[2] = {0, 0};
+double time_gpu[2];
+int img_gpu[2] = {0, 0};
 
 
 void gpu_worker(int device, const unsigned char* in, unsigned char* out, int width, int height, size_t size) {
@@ -152,11 +152,11 @@ void gpu_worker(int device, const unsigned char* in, unsigned char* out, int wid
 
   int st_i = 0; // Stream index, so that each image will be copied to a different one
   for (int i = next_image++; i < N; i = next_image++) { // Dynamic allocation
-  //for (int i = 0; i < n_devA; i++) { // Static allocation with GPU+CPU
+//   for (int i = 0; i < n_devA; i++) { // Static allocation with GPU+CPU
   // Static allocation with two GPUs //
-  // min_i = device == 0 ? 0 : n_devA;
-  // max_i = device == 0 ? n_devA : N;
-  //for (int i = min_i; i < max_i; i++) {
+  // int min_i = device == 0 ? 0 : n_devA;
+  // int max_i = device == 0 ? n_devA : N;
+  // for (int i = min_i; i < max_i; i++) {
 
     /* copy image i to the device, launch the kernel, copy the result back */
     CUDA_CHECK(cudaStreamSynchronize(stream_array[st_i])); // Prevents the GPU from taking images before it's done with the previous one
@@ -170,13 +170,13 @@ void gpu_worker(int device, const unsigned char* in, unsigned char* out, int wid
     else{
         st_i = 0;
     }
-    img_gpu++;
-    // img_gpu[device]++; //For two GPUs
+    // img_gpu++;
+    img_gpu[device]++; //For two GPUs
   }
   CUDA_CHECK(cudaStreamSynchronize(stream_array[0]));
   CUDA_CHECK(cudaStreamSynchronize(stream_array[1]));
-  time_gpu = elapsedMs(t0_gpu);
-  // time_gpu[device] = elapsedMs(t0_gpu); // For two GPUs instead of GPU+CPU
+//   time_gpu = elapsedMs(t0_gpu);
+  time_gpu[device] = elapsedMs(t0_gpu); // For two GPUs instead of GPU+CPU
 
   /* free everything */
   for (int k = 0; k < 2; k++){
@@ -192,8 +192,8 @@ void cpu_worker(const unsigned char* in, unsigned char* out, int width, int heig
   auto t0_cpu = std::chrono::steady_clock::now();
 
   std::vector<std::thread> pool;
-  for (int i = next_image++; i < N; i = next_image++) {
-  // for (int i = n_devA; i < N; i++) { // Static allocation
+//   for (int i = next_image++; i < N; i = next_image++) { // Dynamic allocation
+  for (int i = n_devA; i < N; i++) { // Static allocation
 
     /* filter image i with T threads */
     pool.clear();
@@ -214,7 +214,9 @@ void cpu_worker(const unsigned char* in, unsigned char* out, int width, int heig
 
 int main(int argc, char *argv[]) {
   /* load and replicate the images */
-
+  if (argc > 2){
+    n_devA = std::stoi(argv[2]); // If provided, reads the static allocation to device 1 from the command line
+  }
   // Loading the image //
   CImg<unsigned char> image(argv[1]);
   
@@ -235,8 +237,8 @@ int main(int argc, char *argv[]) {
   auto t0 = std::chrono::steady_clock::now();
 
   std::thread a(gpu_worker, 0, in, out, w, h, size);
-  std::thread b(cpu_worker, in, out, w, h, size);          // or a second gpu_worker(1, ...)
-  // std::thread b(gpu_worker, 1, in, out, w, h, size); // Uses a second gpu_worker instead
+//   std::thread b(cpu_worker, in, out, w, h, size);          // or a second gpu_worker(1, ...)
+  std::thread b(gpu_worker, 1, in, out, w, h, size); // Uses two gpu_workers instead
   
   a.join();
   b.join();
@@ -245,19 +247,22 @@ int main(int argc, char *argv[]) {
 
   double throughput = N / (t_total_ms/1000); // Throughput in images/second
   double mb_s = (double(N) * size / (1024 * 1024)) / (t_total_ms/1000); // Throughput in MiB/second
-  double imb = std::abs(time_gpu - time_cpu) / std::max(time_gpu, time_cpu); // The absolute value of the difference is the same as t_max - t_min
+//   double imb = std::abs(time_gpu - time_cpu) / std::max(time_gpu, time_cpu); // The absolute value of the difference is the same as t_max - t_min
+  double imb = std::abs(time_gpu[0] - time_gpu[1]) / std::max(time_gpu[0], time_gpu[1]); // Implementation for two GPUs
 
   std::cout<<"Total runtime: "<< t_total_ms << " miliseconds\n";
   std::cout<<"Throughput: "<< throughput << " images per second\n";
   std::cout<<"Throughput: "<< mb_s << " MiB per second\n";
-  std::cout<<"Images processed by device A: " << img_gpu << '\n';
-  std::cout<<"Images processed by device B: " << img_cpu << '\n';
-  //std::cout<<"Images processed by device A: " << img_gpu[0] << '\n';
-  //std::cout<<"Images processed by device B: " << img_gpu[1] << '\n';
-  std::cout<<"Time taken by device A: "<< time_gpu << " miliseconds\n";
-  std::cout<<"Time taken by device B: "<< time_cpu << " miliseconds\n";
-//   std::cout<<"Time taken by device A: "<< time_gpu[0] << " miliseconds\n";
-//   std::cout<<"Time taken by device B: "<< time_gpu[1] << " miliseconds\n";
+//   std::cout<<"Images processed by device A: " << img_gpu << '\n';
+//   std::cout<<"Images processed by device B: " << img_cpu << '\n';
+  // Implementation for two GPUs
+  std::cout<<"Images processed by device A: " << img_gpu[0] << '\n';
+  std::cout<<"Images processed by device B: " << img_gpu[1] << '\n';
+//   std::cout<<"Time taken by device A: "<< time_gpu << " miliseconds\n";
+//   std::cout<<"Time taken by device B: "<< time_cpu << " miliseconds\n";
+  // Implementation for two GPUs
+  std::cout<<"Time taken by device A: "<< time_gpu[0] << " miliseconds\n";
+  std::cout<<"Time taken by device B: "<< time_gpu[1] << " miliseconds\n";
   std::cout<<"Imbalance: "<< imb << '\n';
 
   // Saves one of the image outputs, as demanded by the script
